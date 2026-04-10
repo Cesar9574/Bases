@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MoveFast – Simulador de Nodos</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: Courier New, monospace;
+      background: #f4f4f4;
+      color: #1a1a1a;
+      padding: 30px;
+      font-size: 14px;
+    }
+
+    h1 {
+      font-size: 18px;
+      font-weight: bold;
+      border-bottom: 2px solid #1a1a1a;
+      padding-bottom: 8px;
+      margin-bottom: 4px;
+      letter-spacing: 1px;
+    }
+
+    .subtitulo {
+      font-size: 12px;
+      color: #555;
+      margin-bottom: 24px;
+    }
+
+    .seccion-titulo {
+      font-size: 12px;
+      font-weight: bold;
+      text-transform: uppercase;
+      letter-spacing: 2px;
+      color: #555;
+      margin-bottom: 10px;
+      margin-top: 24px;
+    }
+
+    .grid-nodos {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 14px;
+      margin-bottom: 8px;
+    }
+
+    .nodo {
+      border: 1.5px solid #aaa;
+      border-radius: 4px;
+      padding: 14px;
+      background: #fff;
+      cursor: pointer;
+      transition: background 0.2s, border-color 0.2s;
+      user-select: none;
+    }
+
+    .nodo:hover {
+      border-color: #333;
+    }
+
+    .nodo.caido {
+      background: #e8e8e8;
+      border-color: #333;
+      border-style: dashed;
+    }
+
+    .nodo-nombre {
+      font-weight: bold;
+      font-size: 13px;
+      margin-bottom: 4px;
+    }
+
+    .nodo-region {
+      font-size: 11px;
+      color: #666;
+      margin-bottom: 8px;
+    }
+
+    .nodo-estado {
+      font-size: 11px;
+      font-weight: bold;
+      letter-spacing: 1px;
+    }
+
+    .estado-online  { color: #1a1a1a; }
+    .estado-caido   { color: #888; }
+    .estado-failover { color: #333; text-decoration: underline; }
+
+    .grid-replicas {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 14px;
+    }
+
+    .replica {
+      border: 1px solid #ccc;
+      border-radius: 4px;
+      padding: 12px;
+      background: #fafafa;
+      font-size: 12px;
+    }
+
+    .replica.activa {
+      border-color: #333;
+      background: #efefef;
+    }
+
+    .replica-nombre {
+      font-weight: bold;
+      margin-bottom: 3px;
+    }
+
+    .replica-estado {
+      font-size: 11px;
+      color: #777;
+    }
+
+    .replica.activa .replica-estado {
+      color: #1a1a1a;
+      font-weight: bold;
+    }
+
+    .panel-metricas {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      margin: 20px 0;
+    }
+
+    .metrica {
+      border: 1px solid #ccc;
+      border-radius: 4px;
+      padding: 12px;
+      background: #fff;
+      text-align: center;
+    }
+
+    .metrica-valor {
+      font-size: 26px;
+      font-weight: bold;
+      display: block;
+      margin-bottom: 2px;
+    }
+
+    .metrica-label {
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: #777;
+    }
+
+    .log-box {
+      border: 1px solid #ccc;
+      background: #fff;
+      border-radius: 4px;
+      padding: 12px;
+      height: 180px;
+      overflow-y: auto;
+      font-size: 11px;
+      line-height: 1.7;
+      margin-top: 20px;
+    }
+
+    .log-linea { color: #333; }
+    .log-linea.err { color: #555; font-weight: bold; }
+    .log-linea.ok  { color: #1a1a1a; }
+    .log-linea.warn { color: #444; font-style: italic; }
+
+    .botones {
+      display: flex;
+      gap: 12px;
+      margin-top: 16px;
+    }
+
+    button {
+      font-family: Courier New, monospace;
+      font-size: 12px;
+      padding: 8px 20px;
+      border: 1.5px solid #333;
+      border-radius: 3px;
+      background: #fff;
+      cursor: pointer;
+      letter-spacing: 1px;
+      transition: background 0.15s;
+    }
+
+    button:hover { background: #e8e8e8; }
+
+    button.btn-secundario {
+      border-color: #aaa;
+      color: #666;
+    }
+
+    .instruccion {
+      font-size: 11px;
+      color: #888;
+      margin-top: 6px;
+      font-style: italic;
+    }
+
+    hr {
+      border: none;
+      border-top: 1px solid #ddd;
+      margin: 20px 0;
+    }
+  </style>
+</head>
+<body>
+
+  <h1>MOVEFAST — SIMULADOR DE NODOS</h1>
+  <p class="subtitulo">Proyecto: Arquitectura de Bases de Datos Distribuidas &nbsp;|&nbsp; Sistema AP (Disponibilidad + Tolerancia a Particiones)</p>
+
+  <div class="panel-metricas" id="metricas"></div>
+
+  <hr>
+
+  <div class="seccion-titulo">Nodos Primarios</div>
+  <div class="grid-nodos" id="contenedor-nodos"></div>
+  <p class="instruccion">Haz clic sobre un nodo para simular su caida. Vuelve a hacer clic para restaurarlo.</p>
+
+  <div class="seccion-titulo">Replicas (modo standby / failover)</div>
+  <div class="grid-replicas" id="contenedor-replicas"></div>
+
+  <div class="seccion-titulo">Registro de Eventos</div>
+  <div class="log-box" id="log"></div>
+
+  <div class="botones">
+    <button onclick="caerTodos()">SIMULAR FALLA TOTAL</button>
+    <button class="btn-secundario" onclick="recuperarTodos()">RESTAURAR SISTEMA</button>
+  </div>
+
+<script>
+  const nodos = [
+    { id: "gt", nombre: "Primary GT", region: "Guatemala", estado: "online", replicaId: "r-gt" },
+    { id: "mx", nombre: "Primary MX", region: "Mexico",    estado: "online", replicaId: "r-mx" },
+    { id: "us", nombre: "Primary US", region: "USA",       estado: "online", replicaId: "r-us" },
+  ];
+
+  const replicas = [
+    { id: "r-gt", nombre: "Replica GT-1", region: "Guatemala", estado: "standby", primaryId: "gt" },
+    { id: "r-mx", nombre: "Replica MX-1", region: "Mexico",    estado: "standby", primaryId: "mx" },
+    { id: "r-us", nombre: "Replica US-1", region: "USA",       estado: "standby", primaryId: "us" },
+  ];
+
+  let contadores = { fallos: 0, failovers: 0, incidentes: 0 };
+
+  function hora() {
+    return new Date().toTimeString().slice(0,8);
+  }
+
+  function agregarLog(texto, tipo) {
+    const log = document.getElementById("log");
+    const linea = document.createElement("div");
+    linea.className = "log-linea " + (tipo || "");
+    linea.textContent = "[" + hora() + "]  " + texto;
+    log.insertBefore(linea, log.firstChild);
+  }
+
+  function actualizarMetricas() {
+    const activos = nodos.filter(n => n.estado === "online").length
+                  + replicas.filter(r => r.estado === "activa").length;
+    const total = nodos.length;
+    const pct = Math.round((activos / total) * 100);
+
+    document.getElementById("metricas").innerHTML = `
+      <div class="metrica">
+        <span class="metrica-valor">${activos}/${total}</span>
+        <span class="metrica-label">Nodos activos</span>
+      </div>
+      <div class="metrica">
+        <span class="metrica-valor">${contadores.fallos}</span>
+        <span class="metrica-label">Caidas totales</span>
+      </div>
+      <div class="metrica">
+        <span class="metrica-valor">${contadores.failovers}</span>
+        <span class="metrica-label">Failovers</span>
+      </div>
+      <div class="metrica">
+        <span class="metrica-valor">${pct}%</span>
+        <span class="metrica-label">Disponibilidad</span>
+      </div>
+    `;
+  }
+
+  function renderNodos() {
+    document.getElementById("contenedor-nodos").innerHTML = nodos.map(n => `
+      <div class="nodo ${n.estado === 'caido' ? 'caido' : ''}" onclick="toggleNodo('${n.id}')">
+        <div class="nodo-nombre">${n.nombre}</div>
+        <div class="nodo-region">${n.region}</div>
+        <div class="nodo-estado ${n.estado === 'online' ? 'estado-online' : 'estado-caido'}">
+          ${n.estado === 'online' ? '[ EN LINEA ]' : '[ CAIDO ]'}
+        </div>
+      </div>
+    `).join('');
+  }
+
+  function renderReplicas() {
+    document.getElementById("contenedor-replicas").innerHTML = replicas.map(r => `
+      <div class="replica ${r.estado === 'activa' ? 'activa' : ''}">
+        <div class="replica-nombre">${r.nombre}</div>
+        <div class="replica-estado">
+          ${r.estado === 'activa' ? '>> SIRVIENDO TRAFICO (failover)' : 'standby — esperando'}
+        </div>
+      </div>
+    `).join('');
+  }
+
+  function toggleNodo(id) {
+    const nodo = nodos.find(n => n.id === id);
+    if (!nodo) return;
+
+    if (nodo.estado === 'online') {
+      nodo.estado = 'caido';
+      contadores.fallos++;
+      contadores.incidentes++;
+      agregarLog("FALLA detectada en " + nodo.nombre + " (" + nodo.region + ")", "err");
+
+      setTimeout(() => {
+        const rep = replicas.find(r => r.primaryId === id);
+        if (rep) {
+          rep.estado = 'activa';
+          contadores.failovers++;
+          agregarLog("FAILOVER: " + rep.nombre + " asume trafico de " + nodo.region, "warn");
+          agregarLog("Sistema estabilizado. Region " + nodo.region + " operando via replica.", "ok");
+          renderReplicas();
+          actualizarMetricas();
+        }
+      }, 1400);
+
+    } else {
+      nodo.estado = 'online';
+      const rep = replicas.find(r => r.primaryId === id);
+      if (rep) rep.estado = 'standby';
+      agregarLog("RECUPERACION: " + nodo.nombre + " vuelve a linea.", "ok");
+      agregarLog("Replica " + (rep ? rep.nombre : '') + " regresa a modo standby.", "");
+      renderReplicas();
+    }
+
+    renderNodos();
+    actualizarMetricas();
+  }
+
+  function caerTodos() {
+    nodos.forEach(n => { if (n.estado === 'online') toggleNodo(n.id); });
+    setTimeout(() => agregarLog("ALERTA: Falla masiva de red simulada en todas las regiones.", "err"), 100);
+  }
+
+  function recuperarTodos() {
+    nodos.forEach(n => { n.estado = 'online'; });
+    replicas.forEach(r => { r.estado = 'standby'; });
+    agregarLog("SISTEMA RESTAURADO: todos los nodos primarios en linea.", "ok");
+    renderNodos();
+    renderReplicas();
+    actualizarMetricas();
+  }
+
+  renderNodos();
+  renderReplicas();
+  actualizarMetricas();
+  agregarLog("Sistema MoveFast iniciado. 3 regiones activas: GT, MX, US.", "ok");
+  agregarLog("Replicas en standby listas para failover.", "");
+</script>
+</body>
+</html>
